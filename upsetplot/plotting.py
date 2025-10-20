@@ -462,23 +462,6 @@ class UpSet:
             ax.yaxis.set_ticks_position('top')
         ax.set_frame_on(False)
 
-    def plot_intersections(self, ax):
-        """Plot bars indicating intersection size
-        """
-        ax = self._reorient(ax)
-        rects = ax.bar(np.arange(len(self.intersections)), self.intersections,
-                       .5, color=self._facecolor, zorder=10, align='center')
-
-        self._label_sizes(ax, rects, 'top' if self._horizontal else 'right')
-
-        ax.xaxis.set_visible(False)
-        for x in ['top', 'bottom', 'right']:
-            ax.spines[self._reorient(x)].set_visible(False)
-
-        tick_axis = ax.yaxis
-        tick_axis.grid(True)
-        ax.set_ylabel('Intersection size')
-
     def _label_sizes(self, ax, rects, where):
         if not self._show_counts and not self._show_percentages:
             return
