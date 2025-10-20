@@ -592,29 +592,47 @@ class UpSet:
         """
         if fig is None:
             fig = plt.figure(figsize=self._default_figsize)
+    
         specs = self.make_grid(fig)
-        shading_ax = fig.add_subplot(specs['shading'])
-        self.plot_shading(shading_ax)
-        matrix_ax = self._reorient(fig.add_subplot)(specs['matrix'],
-                                                    sharey=shading_ax)
-        self.plot_matrix(matrix_ax)
-        totals_ax = self._reorient(fig.add_subplot)(specs['totals'],
-                                                    sharey=matrix_ax)
-        self.plot_totals(totals_ax)
-        out = {'matrix': matrix_ax,
-               'shading': shading_ax,
-               'totals': totals_ax}
-
-        for plot in self._subset_plots:
-            ax = self._reorient(fig.add_subplot)(specs[plot['id']],
-                                                 sharex=matrix_ax)
-            if plot['type'] == 'default':
-                self.plot_intersections(ax)
-            elif plot['type'] == 'catplot':
-                self._plot_catplot(ax, plot['value'], plot['kind'], plot['kw'])
-            else:
-                raise ValueError('Unknown subset plot type: %r' % plot['type'])
-            out[plot['id']] = ax
+    
+        out = {}
+    
+        # Plot shading first (background)
+        if 'shading' in specs:
+            ax = fig.add_subplot(specs['shading'])
+            self.plot_shading(ax)
+            out['shading'] = ax
+    
+        # Plot matrix
+        if 'matrix' in specs:
+            ax = fig.add_subplot(specs['matrix'])
+            self.plot_matrix(ax)
+            out['matrix'] = ax
+    
+        # Plot intersections
+        if 'intersections' in specs:
+            ax = fig.add_subplot(specs['intersections'])
+            self.plot_intersections(ax)
+            out['intersections'] = ax
+    
+        # Plot totals
+        if 'totals' in specs:
+            ax = fig.add_subplot(specs['totals'])
+            self.plot_totals(ax)
+            out['totals'] = ax
+    
+        # Plot any additional catplots
+        for plot in getattr(self, '_catplots', []):
+            if plot['id'] in specs:
+                ax = fig.add_subplot(specs[plot['id']])
+                if plot['type'] == 'default':
+                    self.plot_intersections(ax)
+                elif plot['type'] == 'catplot':
+                    self._plot_catplot(ax, plot['value'], plot['kind'], plot['kw'])
+                else:
+                    raise ValueError('Unknown subset plot type: %r' % plot['type'])
+                out[plot['id']] = ax
+    
         return out
 
     def _repr_html_(self):
