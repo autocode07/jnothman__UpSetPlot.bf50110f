@@ -149,8 +149,8 @@ class _Transposed:
         return getattr(self.__obj, self._NAME_TRANSPOSE.get(key, key))
 
     def __call__(self, *args, **kwargs):
-        return self.__obj(*args, **{self._NAME_TRANSPOSE.get(k, k): v
-                                    for k, v in kwargs.items()})
+        """TODO: Implement this function"""
+        pass
 
     _NAME_TRANSPOSE = {
         'width': 'height',
