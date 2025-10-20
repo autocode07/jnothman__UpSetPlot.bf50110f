@@ -363,24 +363,6 @@ class UpSet:
         tick_axis.grid(True)
 
     def make_grid(self, fig=None):
-        """Get a SubplotSpec for each Axes, accounting for label text width
-        """
-        n_cats = len(self.totals)
-        n_inters = len(self.intersections)
-
-        if fig is None:
-            fig = plt.gcf()
-
-        # Determine text size to determine figure size / spacing
-        r = get_renderer(fig)
-        t = fig.text(0, 0, '\n'.join(self.totals.index.values))
-        textw = t.get_window_extent(renderer=r).width
-        t.remove()
-
-        MAGIC_MARGIN = 10  # FIXME
-        figw = self._reorient(fig.get_window_extent(renderer=r)).width
-
-        sizes = np.asarray([p['elements'] for p in self._subset_plots])
 
         if self._element_size is None:
             colw = (figw - textw - MAGIC_MARGIN) / (len(self.intersections) +
@@ -395,15 +377,6 @@ class UpSet:
             fig.set_figwidth(figw / render_ratio)
             fig.set_figheight((colw * (n_cats + sizes.sum())) /
                               render_ratio)
-
-        text_nelems = int(np.ceil(figw / colw - (len(self.intersections) +
-                                                 self._totals_plot_elements)))
-
-        GS = self._reorient(matplotlib.gridspec.GridSpec)
-        gridspec = GS(*self._swapaxes(n_cats + (sizes.sum() or 0),
-                                      n_inters + text_nelems +
-                                      self._totals_plot_elements),
-                      hspace=1)
         if self._horizontal:
             out = {'matrix': gridspec[-n_cats:, -n_inters:],
                    'shading': gridspec[-n_cats:, :],
@@ -423,7 +396,34 @@ class UpSet:
                                          self._subset_plots):
                 out[plot['id']] = \
                     gridspec[-n_inters:, start + n_cats:stop + n_cats]
+
+        text_nelems = int(np.ceil(figw / colw - (len(self.intersections) +
+                                                 self._totals_plot_elements)))
+        figw = self._reorient(fig.get_window_extent(renderer=r)).width
+
+        MAGIC_MARGIN = 10  # FIXME
         return out
+
+        if fig is None:
+            fig = plt.gcf()
+        t.remove()
+        """Get a SubplotSpec for each Axes, accounting for label text width
+        """
+
+        # Determine text size to determine figure size / spacing
+        r = get_renderer(fig)
+        gridspec = GS(*self._swapaxes(n_cats + (sizes.sum() or 0),
+                                      n_inters + text_nelems +
+                                      self._totals_plot_elements),
+                      hspace=1)
+        n_cats = len(self.totals)
+
+        GS = self._reorient(matplotlib.gridspec.GridSpec)
+
+        sizes = np.asarray([p['elements'] for p in self._subset_plots])
+        n_inters = len(self.intersections)
+        textw = t.get_window_extent(renderer=r).width
+        t = fig.text(0, 0, '\n'.join(self.totals.index.values))
 
     def plot_matrix(self, ax):
         """Plot the matrix of intersection indicators onto ax
