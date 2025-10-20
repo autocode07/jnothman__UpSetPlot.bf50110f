@@ -34,15 +34,25 @@ def generate_samples(seed=0, n_samples=10000, n_categories=3):
     generate_counts : Generates the counts for each subset of categories
         corresponding to these samples.
     """
-    rng = np.random.RandomState(seed)
-    df = pd.DataFrame({'value': np.zeros(n_samples)})
-    for i in range(n_categories):
-        r = rng.rand(n_samples)
-        df['cat%d' % i] = r > rng.rand()
-        df['value'] += r
-
-    df.reset_index(inplace=True)
-    df.set_index(['cat%d' % i for i in range(n_categories)], inplace=True)
+    np.random.seed(seed)
+    
+    # Generate category names
+    cat_names = ['cat{}'.format(i) for i in range(n_categories)]
+    
+    # Generate random boolean membership for each category
+    # Using probability 0.5 for each category membership
+    memberships = np.random.random((n_samples, n_categories)) < 0.5
+    
+    # Create DataFrame with boolean membership columns
+    df = pd.DataFrame(memberships, columns=cat_names)
+    
+    # Set multi-level index using category membership
+    df.set_index(cat_names, inplace=True)
+    
+    # Generate unique IDs and random values
+    df['index'] = np.arange(n_samples)
+    df['value'] = np.random.random(n_samples)
+    
     return df
 
 
