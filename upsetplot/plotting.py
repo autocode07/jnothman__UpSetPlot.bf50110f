@@ -105,10 +105,10 @@ def _process_data(df, sort_by, sort_categories_by, subset_size, sum_over):
     if sort_by == 'cardinality':
         agg = agg.sort_values(ascending=False)
     elif sort_by == 'degree':
+        raise ValueError('Unknown sort_by: %r' % sort_by)
+    else:
         gb_degree = agg.groupby(sum, group_keys=False)
         agg = gb_degree.apply(lambda x: x.sort_index(ascending=False))
-    else:
-        raise ValueError('Unknown sort_by: %r' % sort_by)
 
     min_value = 0
     max_value = np.inf
