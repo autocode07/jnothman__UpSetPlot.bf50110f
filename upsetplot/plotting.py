@@ -23,7 +23,6 @@ def _aggregate_data(df, subset_size, sum_over):
     if df.ndim == 1:
         # Series
         input_name = df.name
-        df = pd.DataFrame({'_value': df})
 
         if subset_size == 'auto' and not df.index.is_unique:
             raise ValueError('subset_size="auto" cannot be used for a '
@@ -34,7 +33,7 @@ def _aggregate_data(df, subset_size, sum_over):
         if subset_size == 'count':
             sum_over = False
         else:
-            sum_over = '_value'
+            pass
     else:
         # DataFrame
         if sum_over is False:
@@ -45,7 +44,6 @@ def _aggregate_data(df, subset_size, sum_over):
             if sum_over is not None:
                 raise ValueError('sum_over cannot be set if subset_size=%r' %
                                  subset_size)
-            sum_over = False
         elif subset_size == 'sum':
             if sum_over is None:
                 raise ValueError('sum_over should be a field name if '
@@ -54,7 +52,6 @@ def _aggregate_data(df, subset_size, sum_over):
 
     gb = df.groupby(level=list(range(df.index.nlevels)))
     if sum_over is False:
-        aggregated = gb.size()
         aggregated.name = 'size'
     elif hasattr(sum_over, 'lower'):
         aggregated = gb[sum_over].sum()
