@@ -259,109 +259,6 @@ class UpSet:
     """
     _default_figsize = (10, 6)
 
-    def __init__(self, data, orientation='horizontal', sort_by='degree',
-                 sort_categories_by='cardinality',
-                 subset_size='auto', sum_over=None,
-                 facecolor='black',
-                 with_lines=True, element_size=32,
-                 intersection_plot_elements=6, totals_plot_elements=2,
-                 show_counts='', show_percentages=False):
-
-        self._horizontal = orientation == 'horizontal'
-        self._reorient = _identity if self._horizontal else _transpose
-        self._facecolor = facecolor
-        self._with_lines = with_lines
-        self._element_size = element_size
-        self._totals_plot_elements = totals_plot_elements
-        self._subset_plots = [{'type': 'default',
-                               'id': 'intersections',
-                               'elements': intersection_plot_elements}]
-        if not intersection_plot_elements:
-            self._subset_plots.pop()
-        self._show_counts = show_counts
-        self._show_percentages = show_percentages
-
-        (self.total, self._df, self.intersections,
-         self.totals) = _process_data(data,
-                                      sort_by=sort_by,
-                                      sort_categories_by=sort_categories_by,
-                                      subset_size=subset_size,
-                                      sum_over=sum_over)
-        if not self._horizontal:
-            self.intersections = self.intersections[::-1]
-
-    def _swapaxes(self, x, y):
-        if self._horizontal:
-            return x, y
-        return y, x
-
-    def add_catplot(self, kind, value=None, elements=3, **kw):
-        """Add a seaborn catplot over subsets when :func:`plot` is called.
-
-        Parameters
-        ----------
-        kind : str
-            One of {"point", "bar", "strip", "swarm", "box", "violin", "boxen"}
-        value : str, optional
-            Column name for the value to plot (i.e. y if
-            orientation='horizontal'), required if `data` is a DataFrame.
-        elements : int, default=3
-            Size of the axes counted in number of matrix elements.
-        **kw : dict
-            Additional keywords to pass to :func:`seaborn.catplot`.
-
-            Our implementation automatically determines 'ax', 'data', 'x', 'y'
-            and 'orient', so these are prohibited keys in `kw`.
-
-        Returns
-        -------
-        None
-        """
-        assert not set(kw.keys()) & {'ax', 'data', 'x', 'y', 'orient'}
-        if value is None:
-            if '_value' not in self._df.columns:
-                raise ValueError('value cannot be set if data is a Series. '
-                                 'Got %r' % value)
-        else:
-            if value not in self._df.columns:
-                raise ValueError('value %r is not a column in data' % value)
-        self._subset_plots.append({'type': 'catplot',
-                                   'value': value,
-                                   'kind': kind,
-                                   'id': 'extra%d' % len(self._subset_plots),
-                                   'elements': elements,
-                                   'kw': kw})
-
-    def _plot_catplot(self, ax, value, kind, kw):
-        df = self._df
-        if value is None and '_value' in df.columns:
-            value = '_value'
-        elif value is None:
-            raise ValueError('value can only be None when data is a Series')
-        kw = kw.copy()
-        if self._horizontal:
-            kw['orient'] = 'v'
-            kw['x'] = '_bin'
-            kw['y'] = value
-        else:
-            kw['orient'] = 'h'
-            kw['x'] = value
-            kw['y'] = '_bin'
-        import seaborn
-        kw['ax'] = ax
-        getattr(seaborn, kind + 'plot')(data=df, **kw)
-
-        ax = self._reorient(ax)
-        if value == '_value':
-            ax.set_ylabel('')
-
-        ax.xaxis.set_visible(False)
-        for x in ['top', 'bottom', 'right']:
-            ax.spines[self._reorient(x)].set_visible(False)
-
-        tick_axis = ax.yaxis
-        tick_axis.grid(True)
-
     def make_grid(self, fig=None):
         """Get a SubplotSpec for each Axes, accounting for label text width
         """
@@ -424,60 +321,6 @@ class UpSet:
                 out[plot['id']] = \
                     gridspec[-n_inters:, start + n_cats:stop + n_cats]
         return out
-
-    def plot_matrix(self, ax):
-        """Plot the matrix of intersection indicators onto ax
-        """
-        ax = self._reorient(ax)
-        data = self.intersections
-        n_cats = data.index.nlevels
-
-        idx = np.flatnonzero(data.index.to_frame()[data.index.names].values)
-        c = np.array(['lightgrey'] * len(data) * n_cats, dtype='O')
-        c[idx] = self._facecolor
-        x = np.repeat(np.arange(len(data)), n_cats)
-        y = np.tile(np.arange(n_cats), len(data))
-        if self._element_size is not None:
-            s = (self._element_size * .35) ** 2
-        else:
-            # TODO: make s relative to colw
-            s = 200
-        ax.scatter(*self._swapaxes(x, y), c=c.tolist(), linewidth=0, s=s)
-
-        if self._with_lines:
-            line_data = (pd.Series(y[idx], index=x[idx])
-                         .groupby(level=0)
-                         .aggregate(['min', 'max']))
-            ax.vlines(line_data.index.values,
-                      line_data['min'], line_data['max'],
-                      lw=2, colors=self._facecolor)
-
-        tick_axis = ax.yaxis
-        tick_axis.set_ticks(np.arange(n_cats))
-        tick_axis.set_ticklabels(data.index.names,
-                                 rotation=0 if self._horizontal else -90)
-        ax.xaxis.set_visible(False)
-        ax.tick_params(axis='both', which='both', length=0)
-        if not self._horizontal:
-            ax.yaxis.set_ticks_position('top')
-        ax.set_frame_on(False)
-
-    def plot_intersections(self, ax):
-        """Plot bars indicating intersection size
-        """
-        ax = self._reorient(ax)
-        rects = ax.bar(np.arange(len(self.intersections)), self.intersections,
-                       .5, color=self._facecolor, zorder=10, align='center')
-
-        self._label_sizes(ax, rects, 'top' if self._horizontal else 'right')
-
-        ax.xaxis.set_visible(False)
-        for x in ['top', 'bottom', 'right']:
-            ax.spines[self._reorient(x)].set_visible(False)
-
-        tick_axis = ax.yaxis
-        tick_axis.grid(True)
-        ax.set_ylabel('Intersection size')
 
     def _label_sizes(self, ax, rects, where):
         if not self._show_counts and not self._show_percentages:
@@ -555,27 +398,73 @@ class UpSet:
         ax.xaxis.grid(True)
         ax.patch.set_visible(False)
 
-    def plot_shading(self, ax):
-        # alternating row shading (XXX: use add_patch(Rectangle)?)
-        for i in range(0, len(self.totals), 2):
-            rect = plt.Rectangle(self._swapaxes(0, i - .4),
-                                 *self._swapaxes(*(1, .8)),
-                                 facecolor='#f5f5f5', lw=0, zorder=0)
-            ax.add_patch(rect)
+    def __init__(self, data, orientation='horizontal', sort_by='degree',
+                 sort_categories_by='cardinality',
+                 subset_size='auto', sum_over=None,
+                 facecolor='black',
+                 with_lines=True, element_size=32,
+                 intersection_plot_elements=6, totals_plot_elements=2,
+                 show_counts='', show_percentages=False):
+
+        self._horizontal = orientation == 'horizontal'
+        self._reorient = _identity if self._horizontal else _transpose
+        self._facecolor = facecolor
+        self._with_lines = with_lines
+        self._element_size = element_size
+        self._totals_plot_elements = totals_plot_elements
+        self._subset_plots = [{'type': 'default',
+                               'id': 'intersections',
+                               'elements': intersection_plot_elements}]
+        if not intersection_plot_elements:
+            self._subset_plots.pop()
+        self._show_counts = show_counts
+        self._show_percentages = show_percentages
+
+        (self.total, self._df, self.intersections,
+         self.totals) = _process_data(data,
+                                      sort_by=sort_by,
+                                      sort_categories_by=sort_categories_by,
+                                      subset_size=subset_size,
+                                      sum_over=sum_over)
+        if not self._horizontal:
+            self.intersections = self.intersections[::-1]
+
+    def plot_matrix(self, ax):
+        """Plot the matrix of intersection indicators onto ax
+        """
+        ax = self._reorient(ax)
+        data = self.intersections
+        n_cats = data.index.nlevels
+
+        idx = np.flatnonzero(data.index.to_frame()[data.index.names].values)
+        c = np.array(['lightgrey'] * len(data) * n_cats, dtype='O')
+        c[idx] = self._facecolor
+        x = np.repeat(np.arange(len(data)), n_cats)
+        y = np.tile(np.arange(n_cats), len(data))
+        if self._element_size is not None:
+            s = (self._element_size * .35) ** 2
+        else:
+            # TODO: make s relative to colw
+            s = 200
+        ax.scatter(*self._swapaxes(x, y), c=c.tolist(), linewidth=0, s=s)
+
+        if self._with_lines:
+            line_data = (pd.Series(y[idx], index=x[idx])
+                         .groupby(level=0)
+                         .aggregate(['min', 'max']))
+            ax.vlines(line_data.index.values,
+                      line_data['min'], line_data['max'],
+                      lw=2, colors=self._facecolor)
+
+        tick_axis = ax.yaxis
+        tick_axis.set_ticks(np.arange(n_cats))
+        tick_axis.set_ticklabels(data.index.names,
+                                 rotation=0 if self._horizontal else -90)
+        ax.xaxis.set_visible(False)
+        ax.tick_params(axis='both', which='both', length=0)
+        if not self._horizontal:
+            ax.yaxis.set_ticks_position('top')
         ax.set_frame_on(False)
-        ax.tick_params(
-            axis='both',
-            which='both',
-            left=False,
-            right=False,
-            bottom=False,
-            top=False,
-            labelbottom=False,
-            labelleft=False)
-        ax.set_xticks([])
-        ax.set_yticks([])
-        ax.set_xticklabels([])
-        ax.set_yticklabels([])
 
     def plot(self, fig=None):
         """Draw all parts of the plot onto fig or a new figure
@@ -616,6 +505,117 @@ class UpSet:
                 raise ValueError('Unknown subset plot type: %r' % plot['type'])
             out[plot['id']] = ax
         return out
+
+    def _swapaxes(self, x, y):
+        if self._horizontal:
+            return x, y
+        return y, x
+
+    def _plot_catplot(self, ax, value, kind, kw):
+        df = self._df
+        if value is None and '_value' in df.columns:
+            value = '_value'
+        elif value is None:
+            raise ValueError('value can only be None when data is a Series')
+        kw = kw.copy()
+        if self._horizontal:
+            kw['orient'] = 'v'
+            kw['x'] = '_bin'
+            kw['y'] = value
+        else:
+            kw['orient'] = 'h'
+            kw['x'] = value
+            kw['y'] = '_bin'
+        import seaborn
+        kw['ax'] = ax
+        getattr(seaborn, kind + 'plot')(data=df, **kw)
+
+        ax = self._reorient(ax)
+        if value == '_value':
+            ax.set_ylabel('')
+
+        ax.xaxis.set_visible(False)
+        for x in ['top', 'bottom', 'right']:
+            ax.spines[self._reorient(x)].set_visible(False)
+
+        tick_axis = ax.yaxis
+        tick_axis.grid(True)
+
+    def add_catplot(self, kind, value=None, elements=3, **kw):
+        """Add a seaborn catplot over subsets when :func:`plot` is called.
+
+        Parameters
+        ----------
+        kind : str
+            One of {"point", "bar", "strip", "swarm", "box", "violin", "boxen"}
+        value : str, optional
+            Column name for the value to plot (i.e. y if
+            orientation='horizontal'), required if `data` is a DataFrame.
+        elements : int, default=3
+            Size of the axes counted in number of matrix elements.
+        **kw : dict
+            Additional keywords to pass to :func:`seaborn.catplot`.
+
+            Our implementation automatically determines 'ax', 'data', 'x', 'y'
+            and 'orient', so these are prohibited keys in `kw`.
+
+        Returns
+        -------
+        None
+        """
+        assert not set(kw.keys()) & {'ax', 'data', 'x', 'y', 'orient'}
+        if value is None:
+            if '_value' not in self._df.columns:
+                raise ValueError('value cannot be set if data is a Series. '
+                                 'Got %r' % value)
+        else:
+            if value not in self._df.columns:
+                raise ValueError('value %r is not a column in data' % value)
+        self._subset_plots.append({'type': 'catplot',
+                                   'value': value,
+                                   'kind': kind,
+                                   'id': 'extra%d' % len(self._subset_plots),
+                                   'elements': elements,
+                                   'kw': kw})
+
+    def plot_shading(self, ax):
+        # alternating row shading (XXX: use add_patch(Rectangle)?)
+        for i in range(0, len(self.totals), 2):
+            rect = plt.Rectangle(self._swapaxes(0, i - .4),
+                                 *self._swapaxes(*(1, .8)),
+                                 facecolor='#f5f5f5', lw=0, zorder=0)
+            ax.add_patch(rect)
+        ax.set_frame_on(False)
+        ax.tick_params(
+            axis='both',
+            which='both',
+            left=False,
+            right=False,
+            bottom=False,
+            top=False,
+            labelbottom=False,
+            labelleft=False)
+        ax.set_xticks([])
+        ax.set_yticks([])
+        ax.set_xticklabels([])
+        ax.set_yticklabels([])
+
+    def plot_intersections(self, ax):
+        """Plot bars indicating intersection size
+        """
+        ax = self._reorient(ax)
+        rects = ax.bar(np.arange(len(self.intersections)), self.intersections,
+                       .5, color=self._facecolor, zorder=10, align='center')
+
+        self._label_sizes(ax, rects, 'top' if self._horizontal else 'right')
+
+        ax.xaxis.set_visible(False)
+        for x in ['top', 'bottom', 'right']:
+            ax.spines[self._reorient(x)].set_visible(False)
+
+        tick_axis = ax.yaxis
+        tick_axis.grid(True)
+        ax.set_ylabel('Intersection size')
 
     def _repr_html_(self):
         fig = plt.figure(figsize=self._default_figsize)
