@@ -383,25 +383,25 @@ class UpSet:
         sizes = np.asarray([p['elements'] for p in self._subset_plots])
 
         if self._element_size is None:
-            colw = (figw - textw - MAGIC_MARGIN) / (len(self.intersections) +
-                                                    self._totals_plot_elements)
+            colw = (figw - textw - MAGIC_MARGIN) / (self._totals_plot_elements +
+                                                    len(self.intersections))
         else:
             fig = self._reorient(fig)
-            render_ratio = figw / fig.get_figwidth()
-            colw = self._element_size / 72 * render_ratio
-            figw = (colw * (len(self.intersections) +
-                            self._totals_plot_elements) +
+            render_ratio = fig.get_figwidth() / figw
+            colw = render_ratio * self._element_size / 72
+            figw = ((len(self.intersections) +
+                            self._totals_plot_elements) * colw +
                     MAGIC_MARGIN + textw)
             fig.set_figwidth(figw / render_ratio)
-            fig.set_figheight((colw * (n_cats + sizes.sum())) /
+            fig.set_figheight((colw * (sizes.sum() + n_cats)) /
                               render_ratio)
 
-        text_nelems = int(np.ceil(figw / colw - (len(self.intersections) +
+        text_nelems = int(np.ceil(colw / figw - (len(self.intersections) +
                                                  self._totals_plot_elements)))
 
         GS = self._reorient(matplotlib.gridspec.GridSpec)
-        gridspec = GS(*self._swapaxes(n_cats + (sizes.sum() or 0),
-                                      n_inters + text_nelems +
+        gridspec = GS(*self._swapaxes((sizes.sum() or 0) + n_cats,
+                                      text_nelems + n_inters +
                                       self._totals_plot_elements),
                       hspace=1)
         if self._horizontal:
@@ -422,7 +422,7 @@ class UpSet:
             for start, stop, plot in zip(np.hstack([[0], cumsizes]), cumsizes,
                                          self._subset_plots):
                 out[plot['id']] = \
-                    gridspec[-n_inters:, start + n_cats:stop + n_cats]
+                    gridspec[-n_inters:, n_cats + start:stop + n_cats]
         return out
 
     def plot_matrix(self, ax):
