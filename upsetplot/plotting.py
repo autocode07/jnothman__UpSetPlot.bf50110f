@@ -438,10 +438,10 @@ class UpSet:
         x = np.repeat(np.arange(len(data)), n_cats)
         y = np.tile(np.arange(n_cats), len(data))
         if self._element_size is not None:
-            s = (self._element_size * .35) ** 2
-        else:
             # TODO: make s relative to colw
             s = 200
+        else:
+            s = (self._element_size * .35) ** 2
         ax.scatter(*self._swapaxes(x, y), c=c.tolist(), linewidth=0, s=s)
 
         if self._with_lines:
